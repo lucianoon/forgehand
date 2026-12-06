@@ -11,8 +11,8 @@ FROM ${PYTHON_IMAGE} AS builder
 COPY --from=uv /uv /usr/local/bin/uv
 WORKDIR /build
 COPY pyproject.toml uv.lock ./
-# Resolve from the committed lock, retaining wheel hashes. The project itself
-# has no build-system entry, so install its CLI separately without dependencies.
+# Resolve from the committed lock, retaining wheel hashes. Dependencies come
+# from the hashed export; the project wheel (hatchling) is installed without them.
 RUN uv export --frozen --no-dev --extra postgres --extra github-app \
       --no-emit-project --format requirements-txt --output-file requirements.txt \
     && uv pip install --system --no-cache --require-hashes -r requirements.txt

@@ -3,6 +3,7 @@ name = "forgehand"
 version = "0.4.1"
 description = "Plataforma multiagente de entrega de software: orquestração LangGraph, judge com veto objetivo e observabilidade OTel."
 requires-python = ">=3.12"
+license = "MIT"
 dependencies = [
     "fastapi>=0.115",
     "uvicorn[standard]>=0.30",
@@ -25,6 +26,22 @@ dev = ["pytest>=8.3", "pytest-asyncio>=0.24", "ruff>=0.6", "mypy>=1.11"]
 
 [project.scripts]
 forgehand = "app.cli:main"
+
+[project.urls]
+Repository = "https://github.com/lucianoon/forgehand"
+Changelog = "https://github.com/lucianoon/forgehand/blob/main/CHANGELOG.md"
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+# O pacote importável é `app`; os estáticos do dashboard e o pacote do
+# product runtime vão junto na wheel.
+[tool.hatch.build.targets.wheel]
+packages = ["app"]
+
+[tool.hatch.build.targets.sdist]
+include = ["app", "pyproject.toml", "LICENSE"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

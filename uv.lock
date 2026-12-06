@@ -360,7 +360,7 @@ wheels = [
 [[package]]
 name = "forgehand"
 version = "0.4.1"
-source = { virtual = "." }
+source = { editable = "." }
 dependencies = [
     { name = "anthropic" },
     { name = "fastapi" },

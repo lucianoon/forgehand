@@ -13,12 +13,20 @@ import os
 import re
 import sys
 import time
+from pathlib import Path
 from typing import Any, Literal
 from uuid import uuid4
 
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from app.factory.scaffold import (
+    CONFIG_FILENAME,
+    PROFILE_FILENAME,
+    ScaffoldError,
+    build_scaffold,
+    write_scaffold,
+)
 from app.factory.intake import (
     DirectWorkOrderInput,
     GitHubIssueWorkOrderInput,
@@ -103,6 +111,17 @@ def build_parser() -> argparse.ArgumentParser:
     wait = sub.add_parser("wait", help="acompanha uma execução existente sem reenviar o pedido")
     wait.add_argument("workflow_id", type=_nonblank)
     _tracking_options(wait)
+
+    init = sub.add_parser(
+        "init",
+        help="gera forgehand.toml e um rascunho de perfil de build para este repositório",
+    )
+    init.add_argument("--path", default=".", help="raiz do repositório (padrão: diretório atual)")
+    init.add_argument("--ecosystem", choices=["python", "node"],
+                      help="obrigatório quando pyproject.toml e package.json coexistem")
+    init.add_argument("--force", action="store_true", help="sobrescreve arquivos existentes")
+    init.add_argument("--print", dest="print_only", action="store_true",
+                      help="imprime os rascunhos sem gravar arquivos")
 
     doctor = sub.add_parser("doctor", help="diagnostica a instalação sem iniciar IA")
     doctor.add_argument("--json", dest="doctor_json", action="store_true",
@@ -610,6 +629,31 @@ def _run_chat(client: httpx.Client, args: argparse.Namespace) -> int:
     return 0
 
 
+def _init(args: argparse.Namespace) -> int:
+    """Local e offline: não acessa a API, não chama modelos, não executa o repositório."""
+    root = Path(args.path)
+    try:
+        scaffold = build_scaffold(root, ecosystem=args.ecosystem, environ=os.environ)
+        if args.print_only:
+            sys.stdout.write(f"# {CONFIG_FILENAME}\n{scaffold.config_toml}\n")
+            sys.stdout.write(f"# {PROFILE_FILENAME}\n{scaffold.profile_json}")
+        else:
+            for path in write_scaffold(root, scaffold, force=args.force):
+                sys.stderr.write(f"criado {path}\n")
+    except ScaffoldError as error:
+        sys.stderr.write(f"erro: {error}\n")
+        return 2
+    sys.stderr.write(
+        f"Ecossistema: {scaffold.ecosystem} · perfil: {scaffold.profile_name}\n"
+        f"{PROFILE_FILENAME} é um rascunho para o operador revisar. Para o modo fábrica,\n"
+        "copie o conteúdo para FACTORY_BUILD_PROFILES_JSON no servidor; o Forgehand\n"
+        "nunca carrega perfis a partir do checkout.\n"
+    )
+    for note in scaffold.notes:
+        sys.stderr.write(f"atenção: {note}\n")
+    return 0
+
+
 def _execute(args: argparse.Namespace, client: httpx.Client, body: dict[str, Any] | None) -> int:
     if args.command == "doctor":
         return _doctor(client, args.json or args.doctor_json)
@@ -658,6 +702,8 @@ def main(argv: list[str] | None = None, *, transport: httpx.BaseTransport | None
     parser = build_parser()
     args = parser.parse_args(argv)
     body: dict[str, Any] | None = None
+    if args.command == "init":
+        return _init(args)
     if args.command == "deliver":
         try:
             body = _delivery_body(args)
