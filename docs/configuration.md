@@ -1,7 +1,7 @@
 # Configuração e operação
 
 Referência das opções de configuração do Forgehand. Para subir o projeto em
-menos de um minuto, veja o [Início rápido](../README.md#início-rápido).
+menos de um minuto, veja o [Início rápido](../README.pt-BR.md#início-rápido).
 
 ## Memória persistente (Neo4j)
 

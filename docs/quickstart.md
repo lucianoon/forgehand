@@ -11,8 +11,18 @@ uv sync --extra dev --locked
 
 ## 2. Configurar (3 min)
 
-Crie um `forgehand.toml` na raiz (ou exporte as mesmas chaves como variáveis
-de ambiente; a variável vence o arquivo):
+Para um repositório seu, `forgehand init` gera este arquivo a partir do que
+encontra (ecossistema, pytest, ruff, mypy), junto com um rascunho de perfil de
+build para o modo fábrica. Ele roda offline e não sobrescreve arquivos sem
+`--force`; `--print` só mostra o resultado:
+
+```bash
+cd /caminho/do/seu/repositorio
+uvx --from git+https://github.com/lucianoon/forgehand forgehand init
+```
+
+Para a demonstração abaixo, crie um `forgehand.toml` na raiz (ou exporte as
+mesmas chaves como variáveis de ambiente; a variável vence o arquivo):
 
 ```toml
 llm_provider_backend = "anthropic"          # ou "openrouter" / "openai"
@@ -76,6 +86,7 @@ está em `evals/baseline/`.
 
 ## Depois
 
+- De uma issue ou comentário `@forgehand` a um PR: [Super-Agent](superagent.md).
 - Mudanças em repositórios existentes pelo terminal: [CLI de entrega por PR](developer-delivery-cli.md).
 - Entrega até PR verde no GitHub: `docs/integrations.md`.
 - Factory mode (checkout isolado, sandbox Docker): `docs/factory-delivery.md`, Linux ou WSL.
