@@ -57,8 +57,3 @@ target-version = "py312"
 [tool.mypy]
 python_version = "3.12"
 strict = true
-
-# Dependência transitiva (via httpx): piso para que uma resolução nova não
-# traga de volta a versão com GHSA-6q48-6c7w-9gw2.
-[tool.uv]
-constraint-dependencies = ["certifi>=2026.10.18"]
