@@ -7,6 +7,17 @@ versionamento segue [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Adicionado
 
+- `forgehand init`: comando local e offline que detecta o ecossistema do
+  repositório e grava `forgehand.toml` e `forgehand.profile.json`, um rascunho
+  de perfil de build validado pelo mesmo contrato do servidor. Não sobrescreve
+  arquivos sem `--force`; `--print` apenas exibe.
+- Pacote instalável: `pyproject.toml` ganhou backend de build, então
+  `uvx --from git+https://github.com/lucianoon/forgehand forgehand` funciona
+  sem clonar, com os estáticos do dashboard incluídos na wheel.
+- Workflow `Release`: uma tag `vX.Y.Z` igual à versão do pacote publica a imagem
+  em `ghcr.io/lucianoon/forgehand` e anexa wheel e sdist à release do GitHub.
+- Documentação do Super-Agent em `docs/superagent.md`.
+
 - Instalação persistente de equipe com API, PostgreSQL e dois workers; imagem
   operacional com Git, Docker CLI e PostgreSQL client 16. `doctor --json` oferece
   diagnóstico administrativo sem IA. Fingerprints impedem consumo de trabalhos
@@ -76,6 +87,9 @@ versionamento segue [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Alterado
 
+- O README padrão passa a ser em inglês (`README.md`); a versão em português
+  está em `README.pt-BR.md`. Seções duplicadas foram removidas e o Studio está
+  marcado como experimental.
 - Grounding do repositório por relevância: arquivos sem nenhuma palavra do
   pedido no caminho ou no texto ficam de fora, salvo referências do projeto
   (README, pyproject...), e `REPOSITORY_GROUNDING_MAX_TOTAL_CHARS` (40 mil)
@@ -86,6 +100,11 @@ versionamento segue [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Corrigido
 
+- `tests/unit/test_openrouter_credits.py` e `test_provider_escalation.py`
+  importavam funções ausentes e quebravam a coleta da suíte. O provider
+  OpenAI-compatible agora repete uma vez um 402 do OpenRouter com o teto de
+  saída que o saldo cobre, e falhas de crédito escalam a tarefa em vez de
+  repetir o mesmo pedido.
 - Decisões reenviadas distinguem interrupts sequenciais dentro do mesmo nó:
   o envelope v2 inclui checkpoint, task e posição persistida da aprovação.
   IDs sozinhos podem ser reutilizados pelo LangGraph; envelopes antigos

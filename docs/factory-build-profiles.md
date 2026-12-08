@@ -15,6 +15,15 @@ execução local permanece disponível somente para workflows legados. O modo
 fábrica não reutiliza os comandos string legados de pytest, Ruff ou mypy como
 fallback.
 
+## Rascunho com `forgehand init`
+
+`forgehand init`, executado na raiz de um repositório Python ou Node, grava
+`forgehand.profile.json` com um perfil que já passa pela validação descrita
+abaixo: fases deduzidas dos manifestos e a imagem oficial fixada por digest.
+O arquivo é um ponto de partida para o operador, que revisa as fases, troca a
+imagem por uma que contenha as dependências do projeto e copia o conteúdo para
+`FACTORY_BUILD_PROFILES_JSON`. O Forgehand continua sem ler perfis do checkout.
+
 ## Configuração do operador
 
 `FACTORY_BUILD_PROFILES_JSON` recebe um objeto JSON que mapeia o nome do perfil
