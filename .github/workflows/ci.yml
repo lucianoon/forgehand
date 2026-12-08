@@ -46,6 +46,17 @@ jobs:
       - run: uv sync --extra dev --extra postgres --extra neo4j --extra otel --extra github-app --locked
       - run: uv run ruff check .
       - run: uv run mypy app
+      # Audita o conjunto TRAVADO, com todos os extras — inclusive os que este
+      # job não instala. Reprova o build em vulnerabilidade conhecida: sem um
+      # gate aqui o alerta do Dependabot fica só no painel.
+      # Para tolerar um achado sem correção disponível, acrescente
+      # `--ignore-vuln <ID>` ao comando abaixo.
+      - name: Auditar dependências
+        run: |
+          uv export --frozen --all-extras --no-emit-project --no-hashes \
+            -o requirements.txt
+          uvx pip-audit --no-deps --disable-pip -r requirements.txt \
+            --progress-spinner off
       - run: node --check app/web/app.js
       - run: node --test tests/web/*.test.cjs
       - run: docker compose config --quiet
