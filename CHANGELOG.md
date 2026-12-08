@@ -85,6 +85,16 @@ versionamento segue [SemVer](https://semver.org/lang/pt-BR/).
   vivo: guia gerado a partir da documentação do uv, citando `[W1]`, aprovado
   na primeira tentativa.
 
+### Segurança
+
+- Dependências atualizadas para fechar os cinco alertas abertos: `certifi`
+  2026.11.20, `langgraph` 1.2.19, `langgraph-checkpoint-postgres` 3.2.1 e
+  `opentelemetry-*` 1.46.1. `langgraph` fica limitado a `<1.2.20`: a partir
+  dessa versão o id do interrupt deixa de ser reusado entre decisões no mesmo
+  nó e a proteção contra reentrega de aprovação precisa ser adaptada antes.
+- O CI audita o lockfile completo com `pip-audit` e reprova em vulnerabilidade
+  conhecida.
+
 ### Alterado
 
 - O README padrão passa a ser em inglês (`README.md`); a versão em português
