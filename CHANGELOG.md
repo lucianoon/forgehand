@@ -97,6 +97,13 @@ versionamento segue [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Alterado
 
+- Dependência entre camadas passa a apontar só para baixo, com
+  `tests/unit/test_layering.py` reprovando qualquer import que volte a subir.
+  Contratos compartilhados foram para `app.models` (`contracts`, `validation`,
+  `tool_hooks`, `llm_budget`, `workspace_evidence`); `app.agents.validation` e
+  `app.infrastructure.llm_budget` deixam de existir. Sem mudança de
+  comportamento.
+
 - O README padrão passa a ser em inglês (`README.md`); a versão em português
   está em `README.pt-BR.md`. Seções duplicadas foram removidas e o Studio está
   marcado como experimental.

@@ -11,8 +11,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
-from app.agents.executor import ExecutionStrategy, LLMExecutor
-from app.agents.validation import ObjectiveValidationPipeline, ValidationSignal
+from app.models.contracts import ExecutionStrategy
+from app.models.validation import ObjectiveValidationPipeline, ValidationSignal
+from app.models.workspace_evidence import merge_workspace_evidence
 from app.infrastructure.command_policy import CommandPolicy as CommandPolicy
 from app.models.task import AgentTask, Capability
 from app.factory.lifecycle import inherited_lock_fds
@@ -510,7 +511,7 @@ class LocalWorkspaceRuntime:
                 }
             )
 
-        evidence = LLMExecutor._merge_workspace_evidence(previous, {
+        evidence = merge_workspace_evidence(previous, {
             "applied_files": applied_files,
             "file_diffs": file_diffs,
             "published_files": [

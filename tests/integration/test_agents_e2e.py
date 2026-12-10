@@ -29,7 +29,7 @@ from app.agents.planner import (
 )
 from app.agents.judge import LLMJudge
 from app.agents.tools import build_workspace_tools
-from app.agents.validation import ValidationSignal
+from app.models.validation import ValidationSignal
 from app.agents.registry import CapabilityExecutorRegistry
 
 PRICING = {

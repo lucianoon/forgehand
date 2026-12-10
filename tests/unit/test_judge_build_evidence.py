@@ -8,7 +8,7 @@ import pytest
 
 from app.agents.judge import LLMJudge, SYSTEM_PROMPT as JUDGE_PROMPT
 from app.agents.planner import SYSTEM_PROMPT as PLANNER_PROMPT
-from app.agents.validation import ValidationSignal
+from app.models.validation import ValidationSignal
 from app.api.container import LeaseBoundRuntimeFactory
 from app.infrastructure.settings import Settings
 from app.models.build_execution import BuildOutcome, BuildPhaseResult, BuildRunResult

@@ -26,7 +26,7 @@ from typing import Any, TypeVar
 
 from pydantic import BaseModel, Field, ValidationError
 
-from app.infrastructure.llm_budget import CallBudget, active_call_budget
+from app.models.llm_budget import CallBudget, active_call_budget
 
 logger = logging.getLogger("forgehand.providers")
 

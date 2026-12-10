@@ -19,6 +19,12 @@ from app.factory.workspace import WorkspaceManager, WorkspaceRuntimeFactory
 from app.graph.state import DeliveryConfig, DeliveryResult, WorkflowState
 from app.models.build import BuildProfile
 from app.models.build_execution import BuildRunResult
+from app.models.contracts import (
+    AdvisingOutcome as AdvisingOutcome,
+    JudgingOutcome as JudgingOutcome,
+    PlanningOutcome as PlanningOutcome,
+    UsageReport as UsageReport,
+)
 from app.models.factory import (
     BuildProfileSelection,
     FactoryStage,
@@ -150,27 +156,6 @@ class ExecutionOutcome:
             budget_blocked_reason=str(blocked) if blocked else None,
         )
 
-
-class UsageReport(BaseModel):
-    tokens: int = 0
-    cost_usd: float = 0.0
-
-
-class PlanningOutcome(BaseModel):
-    plan: list[AgentTask]
-    usage: UsageReport = Field(default_factory=UsageReport)
-
-
-class JudgingOutcome(BaseModel):
-    evaluation: EvaluationResult
-    usage: UsageReport = Field(default_factory=UsageReport)
-
-
-class AdvisingOutcome(BaseModel):
-    diagnosis: str
-    guidance: list[str] = Field(default_factory=list)
-    escalate_tier: bool = False
-    usage: UsageReport = Field(default_factory=UsageReport)
 
 
 class Advisor(Protocol):

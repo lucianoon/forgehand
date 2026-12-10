@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from app.agents.validation import ValidationSignal
+from app.models.validation import ValidationSignal
 from app.infrastructure.posix import O_DIRECTORY, O_NOFOLLOW, O_NONBLOCK, PosixRequired, require_posix
 from app.models.task import AgentTask, Capability
 

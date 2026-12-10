@@ -14,7 +14,7 @@ from app.agents.criteria import (
 )
 from app.agents.judge import LLMJudge
 from app.agents.planner import PlanOutput, PlannedTask, _task_stable_id
-from app.agents.validation import ValidationSignal
+from app.models.validation import ValidationSignal
 from app.models.task import (
     AcceptanceCriterion,
     AgentTask,

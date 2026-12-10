@@ -224,7 +224,7 @@ async def test_fanout_partitions_remaining_global_allowance():
 
 @pytest.mark.asyncio
 async def test_provider_retry_cannot_reuse_allowance_with_unknown_consumption():
-    from app.infrastructure.llm_budget import (
+    from app.models.llm_budget import (
         BudgetAdmissionError,
         CallBudget,
         call_budget_scope,
@@ -258,7 +258,7 @@ async def test_provider_retry_cannot_reuse_allowance_with_unknown_consumption():
 @pytest.mark.asyncio
 async def test_budget_scope_isolated_between_parallel_workflows():
     import asyncio
-    from app.infrastructure.llm_budget import (
+    from app.models.llm_budget import (
         BudgetAdmissionError,
         CallBudget,
         call_budget_scope,
@@ -313,7 +313,7 @@ def test_estimate_includes_tool_definitions_arguments_results_and_multibyte_text
 @pytest.mark.asyncio
 async def test_tool_loop_stops_before_sending_growing_tool_results(tmp_path):
     from app.agents.tools import ReadFileTool, ToolLoop
-    from app.infrastructure.llm_budget import (
+    from app.models.llm_budget import (
         BudgetAdmissionError,
         CallBudget,
         call_budget_scope,

@@ -31,13 +31,13 @@ from app.agents.grounding import (
 from app.agents.tools import AgentTool, ToolLoop
 from app.agents.web_tools import WEB_TOOL_GUIDANCE
 from app.agents.hooks import ToolHookDispatcher
-from app.agents.validation import (
+from app.models.validation import (
     ObjectiveValidationPipeline,
     ObjectiveValidator,
     ValidationSignal,
     build_validation_signals,
 )
-from app.graph.nodes import JudgingOutcome, UsageReport
+from app.models.contracts import JudgingOutcome, UsageReport
 from app.models.task import AcceptanceCriterion, AgentTask, EvaluationResult
 from app.providers.base import CompletionRequest, Message
 from app.providers.registry import ModelTier, ProviderRouter

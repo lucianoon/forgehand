@@ -22,8 +22,8 @@ from pydantic_settings import (
     TomlConfigSettingsSource,
 )
 
-from app.agents.executor import ExecutionStrategy
-from app.agents.hooks import ToolHookRule, parse_tool_hooks
+from app.models.contracts import ExecutionStrategy
+from app.models.tool_hooks import ToolHookRule, parse_tool_hooks
 from app.factory.build_strategy import BuildProfileRegistry
 from app.models.build import BuildProfile
 from app.providers.base import ModelPricing

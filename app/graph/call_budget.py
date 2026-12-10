@@ -7,7 +7,7 @@ from typing import Any
 
 from app.graph.contracts import ExecutionPayload
 from app.graph.state import WorkflowState
-from app.infrastructure.llm_budget import (
+from app.models.llm_budget import (
     BudgetAdmissionError,
     CallBudget,
     call_budget_scope,

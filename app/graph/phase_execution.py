@@ -40,7 +40,7 @@ from app.graph.contracts import (
     UsageReport,
 )
 from app.graph.state import WorkflowPhase, WorkflowState
-from app.infrastructure.llm_budget import (
+from app.models.llm_budget import (
     BudgetAdmissionError, CallBudget, active_call_budget, call_budget_scope,
 )
 from app.infrastructure.tracing import current_trace_id

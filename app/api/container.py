@@ -30,7 +30,7 @@ from app.agents.tools import AgentTool, build_workspace_tools
 from app.agents.web_tools import FetchUrlTool
 from app.agents.command_tool import RunCommandTool
 from app.agents.mcp_tools import discover_mcp_tools
-from app.agents.validation import ObjectiveValidationPipeline
+from app.models.validation import ObjectiveValidationPipeline
 from app.api.service import WorkflowService
 from app.factory.build_strategy import BuildProfileRegistry
 from app.factory.git_auth import GitHubRepositoryAccess

@@ -4,7 +4,7 @@ import asyncio
 
 import pytest
 
-from app.infrastructure.llm_budget import BudgetAdmissionError, CallBudget, call_budget_scope
+from app.models.llm_budget import BudgetAdmissionError, CallBudget, call_budget_scope
 from app.providers.base import (
     CompletionRequest, CompletionResult, LLMProvider, Message, ModelPricing, Usage,
 )

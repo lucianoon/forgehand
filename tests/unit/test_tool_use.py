@@ -25,7 +25,7 @@ from app.agents.tools import (
     WriteFileTool,
     build_workspace_tools,
 )
-from app.agents.validation import ValidationSignal
+from app.models.validation import ValidationSignal
 from app.api.container import build_agent_tools
 from app.infrastructure.settings import Settings
 from app.infrastructure.workspace_runtime import LocalWorkspaceRuntime

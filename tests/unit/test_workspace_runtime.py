@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from app.agents.executor import ExecutionStrategy, LLMExecutor
-from app.agents.validation import (
+from app.models.validation import (
     ObjectiveValidationPipeline,
     format_validation_feedback,
 )
