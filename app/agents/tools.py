@@ -27,7 +27,7 @@ from typing import Any, Protocol
 from uuid import uuid4
 
 from app.agents.hooks import ToolHookCall, ToolHookDispatcher
-from app.agents.validation import ValidationSignal
+from app.models.validation import ValidationSignal
 from app.infrastructure.repository_grounding import IGNORED_DIRS, TEXT_EXTENSIONS
 from app.providers.base import (
     CompletionRequest,

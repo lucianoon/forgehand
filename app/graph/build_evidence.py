@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from app.agents.validation import format_validation_feedback
+from app.models.validation import format_validation_feedback
 from app.factory.acceptance import acceptance_feedback
 from app.factory.architecture import architecture_feedback
 from app.graph.state import DeliveryResult

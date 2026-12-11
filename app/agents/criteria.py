@@ -21,7 +21,7 @@ from app.agents.grounding import (
     normalize_citations,
     validate_citations,
 )
-from app.agents.validation import ValidationSignal
+from app.models.validation import ValidationSignal
 from app.models.task import AcceptanceCriterion, AgentTask, CriterionKind
 
 _SIGNAL_BY_KIND = {

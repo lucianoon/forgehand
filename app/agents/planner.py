@@ -34,7 +34,7 @@ from app.models.task import (
     TaskBudget,
     coerce_criteria,
 )
-from app.graph.nodes import PlanningOutcome, UsageReport
+from app.models.contracts import PlanningOutcome, UsageReport
 from app.providers.base import CompletionRequest, Message
 from app.providers.registry import ModelTier, ProviderRouter
 

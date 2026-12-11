@@ -317,7 +317,7 @@ async def test_budget_failure_after_build_retains_fresh_report_and_attempt(
 ):
     from app.graph.contracts import ExecutionPayload
     from app.graph.nodes import build_nodes
-    from app.infrastructure.llm_budget import BudgetAdmissionError
+    from app.models.llm_budget import BudgetAdmissionError
     from app.models.factory import BuildProfileSelection, FactoryStage
     from tests.unit.test_factory_graph import BuildRunner, lease
 
