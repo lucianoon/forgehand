@@ -15,6 +15,11 @@ dependencies = [
     "langgraph>=1.2.14,<1.2.20",
     "anthropic>=0.40",
     "httpx>=0.27",
+    # orjson 3.11–3.13 não tem correção upstream (PYSEC-2026-4403/4405/4406).
+    # meteorjson é o fork da Trail of Bits com a API da 3.13; o extra [orjson]
+    # redireciona `import orjson` nas dependências transitivas (langgraph-sdk,
+    # langsmith, langgraph-checkpoint-postgres).
+    "meteorjson[orjson]>=3.13",
 ]
 
 [project.optional-dependencies]
@@ -45,6 +50,12 @@ packages = ["app"]
 
 [tool.hatch.build.targets.sdist]
 include = ["app", "pyproject.toml", "LICENSE"]
+
+# Impede que o lock volte a puxar orjson via langgraph-sdk/langsmith.
+# Não usar constraint-dependencies com piso: o Dockerfile instala com
+# --require-hashes e rejeita restrições que não sejam ==.
+[tool.uv]
+exclude-dependencies = ["orjson"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
