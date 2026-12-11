@@ -87,6 +87,9 @@ versionamento segue [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Segurança
 
+- `orjson` 3.11.9 no lock dispara PYSEC-2026-4403/4405/4406 e não tem versão
+  corrigida no upstream. O lock passa a usar `meteorjson` 3.13.0 (fork da
+  Trail of Bits) e exclui `orjson` da resolução.
 - Dependências atualizadas para fechar os cinco alertas abertos: `certifi`
   2026.11.20, `langgraph` 1.2.19, `langgraph-checkpoint-postgres` 3.2.1 e
   `opentelemetry-*` 1.46.1. `langgraph` fica limitado a `<1.2.20`: a partir
