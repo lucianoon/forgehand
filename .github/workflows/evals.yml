@@ -1,8 +1,10 @@
 name: Evals
 
 # Avaliação contínua com LLM real e orçamento fechado. Não roda em todo push:
-# manual (com orçamento) e semanal. Sem a chave do provedor, o job termina em
-# sucesso sem gastar nada, para não bloquear forks.
+# manual (com orçamento) e semanal. A rodada semanal só existe quando a variável
+# de repositório EVALS_ENABLED vale "true"; sem ela o job aparece como "skipped",
+# sem gasto. Quando o job roda sem a chave do provedor, ele falha: verde aqui
+# significa que a suíte executou e passou no gate.
 
 permissions:
   contents: read
@@ -21,6 +23,7 @@ on:
 
 jobs:
   evals:
+    if: github.event_name == 'workflow_dispatch' || vars.EVALS_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
@@ -44,6 +47,12 @@ jobs:
       WEB_REFERENCES_ENABLED: "true"
       WEB_REFERENCES_ALLOWED_HOSTS: docs.astral.sh
     steps:
+      - name: Exigir a chave do provedor
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "::error::ANTHROPIC_API_KEY ausente: evals não executados. Cadastre o segredo no repositório."
+            exit 1
+          fi
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
         with:
@@ -52,10 +61,6 @@ jobs:
       - run: uv sync --extra dev --locked
       - name: Evals com orçamento fechado
         run: |
-          if [ -z "$ANTHROPIC_API_KEY" ]; then
-            echo "ANTHROPIC_API_KEY ausente: evals pulados (sem gasto)."
-            exit 0
-          fi
           mkdir -p "$EXECUTOR_WORKSPACE_ROOT"
           CASE_ARG=""
           if [ -n "${{ github.event.inputs.case_id }}" ]; then CASE_ARG="--case-id ${{ github.event.inputs.case_id }}"; fi

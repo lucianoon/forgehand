@@ -14,6 +14,12 @@ versionamento segue [SemVer](https://semver.org/lang/pt-BR/).
   comando (`accept_partial`, `retry` ou `abort`, com `/forgehand` ou `@forgehand`
   opcional). Antes, "don't abort" abortava o workflow.
 
+### Corrigido
+
+- Workflow `Evals` não fica mais verde sem executar: a rodada semanal exige a
+  variável `EVALS_ENABLED=true` (sem ela, aparece como pulada) e a falta de
+  `ANTHROPIC_API_KEY` passa a reprovar o job.
+
 ### Adicionado
 
 - `forgehand init`: comando local e offline que detecta o ecossistema do
