@@ -20,6 +20,11 @@ versionamento segue [SemVer](https://semver.org/lang/pt-BR/).
   variável `EVALS_ENABLED=true` (sem ela, aparece como pulada) e a falta de
   `ANTHROPIC_API_KEY` passa a reprovar o job.
 
+### Alterado
+
+- READMEs mais curtos, com resultados e limites no começo. Os detalhes foram para
+  `docs/referencia.md` e `docs/reference.md`; o quickstart ganhou versão em inglês.
+
 ### Adicionado
 
 - `forgehand init`: comando local e offline que detecta o ecossistema do
