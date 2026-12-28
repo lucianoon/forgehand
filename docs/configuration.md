@@ -509,5 +509,7 @@ arquivos, `run_command`, validadores pytest/ruff/mypy) exige
 `uv run python -m app.evaluation.evals --budget-usd 1.5` roda `evals/cases.json`
 em sequência com o orçamento como teto duro, escreve `reports/evals-latest.md` e
 sai com código 1 se os limites de `evals/gates.json` reprovarem. O workflow
-`Evals` do GitHub roda manualmente e toda segunda-feira quando o segredo
-`ANTHROPIC_API_KEY` existe; a linha de base publicada fica em `evals/baseline/`.
+`Evals` do GitHub roda manualmente e, com a variável de repositório
+`EVALS_ENABLED=true`, toda segunda-feira. Sem a variável, a rodada semanal aparece
+como pulada; sem o segredo `ANTHROPIC_API_KEY`, o job falha em vez de ficar verde.
+A linha de base publicada fica em `evals/baseline/`.
