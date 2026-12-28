@@ -16,7 +16,7 @@ run has a spending limit, a record of each attempt and a human merge.
 
 | Measurement | Result | What it covers |
 |---|---:|---|
-| [Factory run, Sep 3, 2026](docs/factory-live-results-2026-09-03.md#repeatable-baseline-run--2026-09-03-2053-utc) | **4 of 5** pull requests verified | Five small tasks in two test repositories. Each one passed CI and hidden checks on a fresh clone. US$0.053 for the whole run |
+| [Factory run, Sep 3, 2026](docs/factory-live-results-2026-09-03.md#repeatable-baseline-run--2026-09-03-2053-utc) | **4 of 5** pull requests verified | Five small tasks in two test repositories. The four verified ones passed CI and hidden checks on a fresh clone. US$0.053 for the whole run |
 | [Technical pilot, Jul 20, 2026](docs/pilot-report-2026-07-20.md) | **8 of 9** workflows completed | Three scenarios, three rounds. US$0.003 per run on average, 41.6 s p95 |
 | [Continuous evals](evals/baseline/README.md) | **Not passing yet** | No recorded run has passed the gate. Causes are documented |
 

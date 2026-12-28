@@ -16,7 +16,7 @@ execução tem limite de gasto, registro de cada tentativa e merge humano.
 
 | Medição | Resultado | O que cobre |
 |---|---:|---|
-| [Rodada da fábrica, 03/09/2026](docs/factory-live-results-2026-09-03.md#repeatable-baseline-run--2026-09-03-2053-utc) | **4 de 5** pull requests verificados | Cinco tarefas pequenas em dois repositórios de teste. Cada um passou na CI e em checagens ocultas num clone novo. US$ 0,053 na rodada inteira |
+| [Rodada da fábrica, 03/09/2026](docs/factory-live-results-2026-09-03.md#repeatable-baseline-run--2026-09-03-2053-utc) | **4 de 5** pull requests verificados | Cinco tarefas pequenas em dois repositórios de teste. Os quatro verificados passaram na CI e em checagens ocultas num clone novo. US$ 0,053 na rodada inteira |
 | [Piloto técnico, 20/07/2026](docs/pilot-report-2026-07-20.md) | **8 de 9** workflows concluídos | Três cenários, três rodadas. US$ 0,003 por execução em média, p95 de 41,6 s |
 | [Avaliação contínua](evals/baseline/README.md) | **Ainda não passa** | Nenhuma rodada registrada fechou o gate. As causas estão documentadas |
 
