@@ -11,6 +11,7 @@ from __future__ import annotations
 import sqlite3
 import threading
 import time
+from collections.abc import Collection
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -194,6 +195,7 @@ class SuperAgentStore:
         *,
         status: RouterDecisionStatus | None = None,
         repository: str | None = None,
+        project_ids: Collection[str] | None = None,
         limit: int = 50,
     ) -> list[RouterTicket]:
         clauses: list[str] = []
@@ -204,6 +206,13 @@ class SuperAgentStore:
         if repository is not None:
             clauses.append("repository = ?")
             params.append(repository.lower())
+        if project_ids is not None:
+            # Mesma derivação de project_id usada no despacho: "dono/repo" → "dono-repo".
+            clauses.append(
+                "REPLACE(json_extract(payload, '$.repository'), '/', '-') "
+                f"IN ({', '.join('?' * len(project_ids))})"
+            )
+            params.extend(project_ids)
         where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
         query = (
             f"SELECT payload FROM router_tickets {where} "
@@ -320,13 +329,28 @@ class SuperAgentStore:
             return updated
 
     def list_subscriptions(
-        self, *, active_only: bool = True, limit: int = 50
+        self,
+        *,
+        active_only: bool = True,
+        project_ids: Collection[str] | None = None,
+        limit: int = 50,
     ) -> list[ThreadSubscription]:
-        where = "WHERE active = 1" if active_only else ""
+        clauses: list[str] = []
+        params: list[Any] = []
+        if active_only:
+            clauses.append("active = 1")
+        if project_ids is not None:
+            clauses.append(
+                "json_extract(payload, '$.project_id') "
+                f"IN ({', '.join('?' * len(project_ids))})"
+            )
+            params.extend(project_ids)
+        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        params.append(max(1, limit))
         with self._connect() as db:
             rows = db.execute(
                 f"SELECT payload FROM thread_subscriptions {where} LIMIT ?",
-                (max(1, limit),),
+                tuple(params),
             ).fetchall()
         return [ThreadSubscription.model_validate_json(row[0]) for row in rows]
 
@@ -459,19 +483,33 @@ class SuperAgentStore:
             return updated
 
     def list_outbox_messages(
-        self, *, status: OutboxStatus | None = None, limit: int = 50
+        self,
+        *,
+        status: OutboxStatus | None = None,
+        project_ids: Collection[str] | None = None,
+        limit: int = 50,
     ) -> list[OutboxMessage]:
+        clauses: list[str] = []
+        params: list[Any] = []
         if status is not None:
-            query = (
-                "SELECT payload FROM outbox_messages WHERE status = ? "
-                "ORDER BY created_at DESC LIMIT ?"
+            clauses.append("status = ?")
+            params.append(status.value)
+        if project_ids is not None:
+            # Mensagem sem projeto identificável só aparece para quem vê todos.
+            clauses.append(
+                "COALESCE(json_extract(payload, '$.payload.project_id'), "
+                "REPLACE(json_extract(payload, '$.payload.repository'), '/', '-')) "
+                f"IN ({', '.join('?' * len(project_ids))})"
             )
-            params: tuple[Any, ...] = (status.value, max(1, limit))
-        else:
-            query = "SELECT payload FROM outbox_messages ORDER BY created_at DESC LIMIT ?"
-            params = (max(1, limit),)
+            params.extend(project_ids)
+        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        params.append(max(1, limit))
         with self._connect() as db:
-            rows = db.execute(query, params).fetchall()
+            rows = db.execute(
+                f"SELECT payload FROM outbox_messages {where} "
+                "ORDER BY created_at DESC LIMIT ?",
+                tuple(params),
+            ).fetchall()
         return [OutboxMessage.model_validate_json(row[0]) for row in rows]
 
     # ------------------------------------------------------------ Observability

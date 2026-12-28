@@ -5,6 +5,15 @@ versionamento segue [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+### Segurança
+
+- Super-Agent: aprovar um ticket exige acesso ao projeto do repositório, e as
+  listagens de tickets, assinaturas e outbox mostram só os projetos do cliente.
+  Sem `GITHUB_WEBHOOK_SECRET`, o webhook autenticado por chave segue a mesma regra.
+- Super-Agent: um comentário só responde ao gate humano quando contém apenas o
+  comando (`accept_partial`, `retry` ou `abort`, com `/forgehand` ou `@forgehand`
+  opcional). Antes, "don't abort" abortava o workflow.
+
 ### Adicionado
 
 - `forgehand init`: comando local e offline que detecta o ecossistema do

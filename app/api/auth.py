@@ -28,6 +28,10 @@ class AuthenticatedClient:
     def can_access_project(self, project_id: str) -> bool:
         return "*" in self.projects or project_id in self.projects
 
+    def project_scope(self) -> frozenset[str] | None:
+        """Projetos visíveis em listagens; `None` significa todos."""
+        return None if "*" in self.projects else self.projects
+
     def can(self, minimum_role: str) -> bool:
         levels = {"viewer": 0, "operator": 1, "approver": 2, "admin": 3}
         return levels.get(self.role, -1) >= levels[minimum_role]

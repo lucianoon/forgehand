@@ -27,8 +27,10 @@ Os demais respondem `ignored`.
   em `[bot]` são descartados antes de qualquer modelo.
 - **Subscription Direct:** depois que um workflow assume uma thread, novos
   comentários nela vão direto para a continuação na mesma branch do PR, sem
-  nova triagem. Se o workflow está aguardando o gate humano, um comentário com
-  `accept_partial`, `retry` ou `abort` responde à decisão.
+  nova triagem. Se o workflow está aguardando o gate humano, um comentário que
+  contenha somente `accept_partial`, `retry` ou `abort` (com `/forgehand` ou
+  `@forgehand` opcional antes) responde à decisão. A palavra no meio de um texto
+  não decide nada.
 - **Idempotência:** o `X-GitHub-Delivery` identifica o evento; reentregas do
   GitHub devolvem o mesmo ticket e não criam outro workflow.
 
@@ -104,9 +106,9 @@ curl -X POST localhost:8000/superagent/github/webhook \
 
 | Endpoint | Papel | Uso |
 |---|---|---|
-| `GET /superagent/tickets` | viewer | decisões do Router, inclusive rejeições e o motivo |
-| `POST /superagent/tickets/{id}/approve` | approver | despacha um ticket `observed` |
-| `GET /superagent/subscriptions` | viewer | threads assumidas por workflows |
+| `GET /superagent/tickets` | viewer | decisões do Router, inclusive rejeições e o motivo; só dos projetos do cliente |
+| `POST /superagent/tickets/{id}/approve` | approver | despacha um ticket `observed` de um projeto do cliente |
+| `GET /superagent/subscriptions` | viewer | threads assumidas por workflows; só dos projetos do cliente |
 | `GET /superagent/outbox` | viewer | comentários e webhooks pendentes de envio |
 | `POST /superagent/outbox/flush` | operator | tenta enviar a outbox agora |
 | `GET /superagent/stats` | viewer | contadores por decisão |
