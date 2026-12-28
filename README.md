@@ -12,8 +12,6 @@ It turns a request into a pull request using several LLM agents, but tests, lint
 and type checks can veto the result even when the LLM judge approves it. Every
 run has a spending limit, a record of each attempt and a human merge.
 
-![Forgehand dashboard with runtime health, budget and workflow stages](docs/assets/forgehand-dashboard.jpg)
-
 ## Results
 
 | Measurement | Result | What it covers |
@@ -39,7 +37,7 @@ Forgehand rejects it. The [`EvaluationResult`](app/models/task.py) model applies
 the same rule to `pytest`, `ruff` and `mypy`: an approval with a failing signal is
 invalid data.
 
-To open the dashboard above, also without a key:
+To open the dashboard, also without a key:
 
 ```bash
 uv run uvicorn app.main:app --env-file .env.demo
@@ -48,10 +46,14 @@ uv run uvicorn app.main:app --env-file .env.demo
 Go to `http://localhost:8000/dashboard` and use the local key `dev-key`. To run
 a real workflow, follow the [quickstart](docs/quickstart.en.md).
 
+![Forgehand dashboard with runtime health, budget and workflow stages](docs/assets/forgehand-dashboard.jpg)
+
+The interface is in Portuguese.
+
 ## How it works
 
 ```mermaid
-flowchart LR
+flowchart TD
     A[Request] --> B[Planner]
     B --> C[Executors in parallel]
     C --> D{Tests, lint, types}

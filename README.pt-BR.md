@@ -12,8 +12,6 @@ Ele transforma um pedido em pull request usando vários agentes LLM, mas testes,
 lint e tipos podem vetar o resultado mesmo quando o judge LLM aprova. Toda
 execução tem limite de gasto, registro de cada tentativa e merge humano.
 
-![Dashboard do Forgehand com saúde do runtime, orçamento e etapas do workflow](docs/assets/forgehand-dashboard.jpg)
-
 ## Resultados
 
 | Medição | Resultado | O que cobre |
@@ -39,7 +37,7 @@ Forgehand a rejeita. O modelo [`EvaluationResult`](app/models/task.py) aplica a
 mesma regra a `pytest`, `ruff` e `mypy`: uma aprovação com sinal reprovado é um
 dado inválido.
 
-Para abrir o dashboard acima, também sem chave:
+Para abrir o dashboard, também sem chave:
 
 ```bash
 uv run uvicorn app.main:app --env-file .env.demo
@@ -48,10 +46,12 @@ uv run uvicorn app.main:app --env-file .env.demo
 Acesse `http://localhost:8000/dashboard` com a chave local `dev-key`. Para rodar
 um workflow de verdade, siga o [quickstart](docs/quickstart.md).
 
+![Dashboard do Forgehand com saúde do runtime, orçamento e etapas do workflow](docs/assets/forgehand-dashboard.jpg)
+
 ## Como funciona
 
 ```mermaid
-flowchart LR
+flowchart TD
     A[Pedido] --> B[Planner]
     B --> C[Executores em paralelo]
     C --> D{Testes, lint, tipos}
