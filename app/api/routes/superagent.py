@@ -16,6 +16,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 from typing import Any, cast
 from uuid import uuid4
 
@@ -24,6 +25,7 @@ from pydantic import BaseModel
 
 from app.api.auth import (
     AuthenticatedClient,
+    ensure_project_access,
     record_audit_event,
     require_api_client,
     require_role,
@@ -271,10 +273,28 @@ async def _dispatch_ticket_to_worker(
     return workflow_id
 
 
+def parse_decision_command(comment: str, bot_handle: str) -> str | None:
+    """Extrai a decisão do gate humano quando o comentário inteiro é o comando.
+
+    Aceita `abort`, `/forgehand abort` e `@forgehand abort`. Texto livre que só cita a
+    palavra ("don't abort") não decide nada.
+    """
+    handle = re.escape(bot_handle.strip().lstrip("@") or "forgehand")
+    # Comentários de revisão chegam prefixados com o arquivo comentado.
+    body = re.sub(r"\A\[Arquivo: [^\n]*\]\n", "", comment)
+    match = re.fullmatch(
+        rf"\s*(?:[@/]{handle}\s+)?(accept_partial|retry|abort)\s*",
+        body,
+        flags=re.IGNORECASE,
+    )
+    return match.group(1).lower() if match else None
+
+
 async def _handle_direct_subscription(
     container: Container,
     settings: Any,
     ticket: RouterTicket,
+    comment: str,
 ) -> str:
     """Processa eventos entregues via Subscription Direct (sem passar pelo LLM do Router)."""
     assert container.superagent_store is not None
@@ -285,18 +305,17 @@ async def _handle_direct_subscription(
     workflow_id = sub.workflow_id
 
     # Se o workflow atual estiver aguardando decisão no human_gate e o comentário
-    # trouxer um comando de decisão explícito, retoma o próprio workflow.
+    # for um comando de decisão explícito, retoma o próprio workflow.
     try:
         current_state = await container.workflow_service.get(workflow_id)
     except Exception:  # noqa: BLE001
         current_state = None
 
-    normalized_text = ticket.summary.lower()
     if current_state and current_state.get("pending_decision") is not None:
-        for decision_cmd in ("accept_partial", "retry", "abort"):
-            if decision_cmd in normalized_text:
-                await container.workflow_service.decide(workflow_id, decision_cmd)
-                return workflow_id
+        decision = parse_decision_command(comment, settings.superagent_bot_handle)
+        if decision is not None:
+            await container.workflow_service.decide(workflow_id, decision)
+            return workflow_id
 
     # Caso contrário, despacha uma execução de continuidade mantendo a mesma branch do PR
     existing_delivery = (current_state or {}).get("delivery") or {}
@@ -341,6 +360,7 @@ async def github_webhook_ingress(request: Request) -> WebhookIngressResponse:
     webhook_secret = os.getenv("GITHUB_WEBHOOK_SECRET", "").strip()
     signature = request.headers.get("X-Hub-Signature-256")
 
+    api_client: AuthenticatedClient | None = None
     if webhook_secret:
         if not verify_github_webhook_signature(raw_body, signature, webhook_secret):
             await record_audit_event(
@@ -355,8 +375,8 @@ async def github_webhook_ingress(request: Request) -> WebhookIngressResponse:
             )
     else:
         # Sem GITHUB_WEBHOOK_SECRET configurado, exige X-API-Key com papel approver
-        client = await require_api_client(request)
-        require_role(client, "approver")
+        api_client = await require_api_client(request)
+        require_role(api_client, "approver")
 
     try:
         payload = json.loads(raw_body.decode("utf-8"))
@@ -374,6 +394,10 @@ async def github_webhook_ingress(request: Request) -> WebhookIngressResponse:
             accepted=False,
             ignored=True,
             reason="unsupported_github_event_or_action",
+        )
+    if api_client is not None:
+        await ensure_project_access(
+            request, api_client, ingress_event.repository.replace("/", "-")
         )
 
     container = _container(request)
@@ -402,7 +426,9 @@ async def github_webhook_ingress(request: Request) -> WebhookIngressResponse:
         )
         ticket = container.superagent_store.get_ticket(ticket.id) or ticket
     elif ticket.status == RouterDecisionStatus.DIRECT_SUBSCRIPTION:
-        workflow_id = await _handle_direct_subscription(container, settings, ticket)
+        workflow_id = await _handle_direct_subscription(
+            container, settings, ticket, ingress_event.body
+        )
         ticket = container.superagent_store.get_ticket(ticket.id) or ticket
 
     await record_audit_event(
@@ -442,7 +468,10 @@ async def list_tickets(
     container = _container(request)
     assert container.superagent_store is not None
     return container.superagent_store.list_tickets(
-        status=status_filter, repository=repository, limit=limit
+        status=status_filter,
+        repository=repository,
+        project_ids=client.project_scope(),
+        limit=limit,
     )
 
 
@@ -460,6 +489,7 @@ async def approve_observed_ticket(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Ticket não encontrado."
         )
+    await ensure_project_access(request, client, ticket.repository.replace("/", "-"))
     if ticket.status == RouterDecisionStatus.DISPATCHED and ticket.workflow_id:
         return ticket
     if ticket.status != RouterDecisionStatus.OBSERVED:
@@ -499,7 +529,7 @@ async def list_subscriptions(
     container = _container(request)
     assert container.superagent_store is not None
     return container.superagent_store.list_subscriptions(
-        active_only=active_only, limit=limit
+        active_only=active_only, project_ids=client.project_scope(), limit=limit
     )
 
 
@@ -514,7 +544,7 @@ async def list_outbox(
     container = _container(request)
     assert container.superagent_store is not None
     return container.superagent_store.list_outbox_messages(
-        status=status_filter, limit=limit
+        status=status_filter, project_ids=client.project_scope(), limit=limit
     )
 
 

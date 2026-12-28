@@ -12,6 +12,7 @@ import hashlib
 import hmac
 import json
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import anthropic
@@ -23,6 +24,10 @@ from langgraph.checkpoint.memory import MemorySaver
 from app.agents.superagent_router import SuperAgentRouter
 from app.api.container import build_container
 from app.api.routes.operations import router as operations_router
+from app.api.routes.superagent import (
+    _handle_direct_subscription,
+    parse_decision_command,
+)
 from app.api.routes.superagent import router as superagent_router
 from app.api.routes.workflows import router as workflows_router
 from app.graph.workflow import build_serde
@@ -37,6 +42,7 @@ from app.models.superagent import (
     OutboxStatus,
     ProactiveMode,
     RouterDecisionStatus,
+    RouterTicket,
 )
 from app.providers.base import CompletionResult, Usage
 
@@ -487,3 +493,188 @@ async def test_superagent_webhook_ingress_observe_approve_and_direct_subscriptio
         assert stats["tickets"]["direct_subscription"] == 1
         assert stats["subscriptions"]["direct_deliveries_total"] == 1
 
+
+
+@pytest.mark.parametrize(
+    ("comment", "expected"),
+    [
+        ("abort", "abort"),
+        ("  Retry\n", "retry"),
+        ("/forgehand accept_partial", "accept_partial"),
+        ("@forgehand abort", "abort"),
+        ("[Arquivo: app/main.py]\nretry", "retry"),
+        ("don't abort", None),
+        ("não use abort, prefiro retry", None),
+        ("retry\nmas antes ajuste os testes", None),
+        ("/outro abort", None),
+        ("aborted", None),
+        ("", None),
+    ],
+)
+def test_decision_command_must_be_the_whole_comment(
+    comment: str, expected: str | None
+) -> None:
+    assert parse_decision_command(comment, "forgehand") == expected
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("comment", "decided"), [("don't abort", None), ("/forgehand abort", "abort")]
+)
+async def test_direct_subscription_only_decides_on_exact_command(
+    comment: str, decided: str | None
+) -> None:
+    store = SuperAgentStore()
+    store.subscribe_thread(
+        repository="acme/widgets",
+        thread_kind="issue",
+        thread_number=42,
+        workflow_id="wf-1",
+        project_id="acme-widgets",
+        owner_client_id="dev-client",
+    )
+    service = SimpleNamespace(
+        get=AsyncMock(return_value={"pending_decision": {"reason": "ci"}}),
+        decide=AsyncMock(),
+        start=AsyncMock(return_value="wf-2"),
+    )
+    container = SimpleNamespace(
+        superagent_store=store, workflow_service=service, event_publisher=None
+    )
+    # O título da issue também cita "abort": ele não pode decidir pelo comentário.
+    ticket = store.save_ticket(
+        RouterTicket(
+            event_id="evt-1",
+            repository="acme/widgets",
+            thread_kind="issue",
+            thread_number=42,
+            sender="alice",
+            title="Upload abort deixa arquivo órfão",
+            summary=f"Upload abort deixa arquivo órfão\n{comment}",
+            status=RouterDecisionStatus.DIRECT_SUBSCRIPTION,
+        )
+    )
+    await _handle_direct_subscription(container, Settings(), ticket, comment)
+    if decided is None:
+        service.decide.assert_not_awaited()
+        service.start.assert_awaited_once()
+    else:
+        service.decide.assert_awaited_once_with("wf-1", decided)
+        service.start.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_superagent_api_is_scoped_to_client_projects(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("GITHUB_WEBHOOK_SECRET", raising=False)
+    settings = Settings(
+        superagent_enabled=True,
+        superagent_proactive_mode="observe",
+        api_keys_json=json.dumps(
+            {
+                "acme": {
+                    "client_id": "acme",
+                    "role": "approver",
+                    "projects": ["acme-widgets"],
+                },
+                "outro": {
+                    "client_id": "outro",
+                    "role": "approver",
+                    "projects": ["outro-repo"],
+                },
+                "admin": {"client_id": "admin", "role": "admin", "projects": ["*"]},
+            }
+        ),
+    )
+    app = FastAPI()
+    app.state.settings = settings
+    app.state.container = build_container(
+        settings,
+        MemorySaver(serde=build_serde()),
+        InMemoryWorkflowQueue(),
+        run_workers=False,
+        anthropic_client=anthropic.AsyncAnthropic(
+            api_key="test",
+            http_client=httpx.AsyncClient(
+                transport=httpx.MockTransport(_mock_llm_handler)
+            ),
+        ),
+    )
+    app.include_router(superagent_router)
+    store = app.state.container.superagent_store
+    ticket = store.save_ticket(
+        RouterTicket(
+            event_id="evt-1",
+            repository="acme/widgets",
+            thread_kind="issue",
+            thread_number=42,
+            sender="alice",
+            title="Corrigir README",
+            summary="Corrigir a documentação do README",
+            status=RouterDecisionStatus.OBSERVED,
+        )
+    )
+    store.subscribe_thread(
+        repository="acme/widgets",
+        thread_kind="issue",
+        thread_number=7,
+        workflow_id="wf-1",
+        project_id="acme-widgets",
+        owner_client_id="acme",
+    )
+    for key, payload in (
+        ("a", {"repository": "acme/widgets", "body": "oi"}),
+        ("b", {"project_id": "acme-widgets"}),
+        ("c", {"workflow_id": "sem-projeto"}),
+    ):
+        store.enqueue_outbox(
+            idempotency_key=key,
+            destination_kind="webhook",
+            target="https://example.test",
+            event_name="e",
+            payload=payload,
+        )
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as client:
+
+        async def count(path: str, key: str) -> int:
+            response = await client.get(
+                f"/superagent/{path}", headers={"X-API-Key": key}
+            )
+            assert response.status_code == 200
+            return len(response.json())
+
+        for path, visible, everything in (
+            ("tickets", 1, 1),
+            ("subscriptions", 1, 1),
+            ("outbox", 2, 3),
+        ):
+            assert await count(path, "acme") == visible
+            assert await count(path, "admin") == everything
+            assert await count(path, "outro") == 0
+
+        approve = f"/superagent/tickets/{ticket.id}/approve"
+        denied = await client.post(approve, headers={"X-API-Key": "outro"})
+        assert denied.status_code == 403
+        assert store.get_ticket(ticket.id).status == RouterDecisionStatus.OBSERVED
+
+        # Sem segredo de webhook, a chave de um projeto não injeta eventos em outro.
+        event = {
+            "action": "opened",
+            "repository": {"full_name": "acme/widgets"},
+            "sender": {"login": "alice", "type": "User"},
+            "issue": {"number": 9, "title": "Corrigir README", "body": "Detalhes."},
+        }
+        forged = await client.post(
+            "/superagent/github/webhook",
+            json=event,
+            headers={"X-API-Key": "outro", "X-GitHub-Event": "issues"},
+        )
+        assert forged.status_code == 403
+
+        allowed = await client.post(approve, headers={"X-API-Key": "acme"})
+        assert allowed.status_code == 200
+        assert allowed.json()["status"] == "dispatched"
