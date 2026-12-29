@@ -50,6 +50,18 @@ a real workflow, follow the [quickstart](docs/quickstart.en.md).
 
 The interface is in Portuguese.
 
+## Decide which dependency PRs to accept
+
+```bash
+export GITHUB_TOKEN=$(gh auth token)
+uvx --from git+https://github.com/lucianoon/forgehand forgehand triage owner/repo
+```
+
+`triage` reads the open Dependabot pull requests and sorts them: ready to accept,
+broken by the update, blocked by a broken base branch, or in need of your review.
+It shows the evidence for each one, uses no LLM and never writes to GitHub. The
+output and the [guide](docs/triage.md) are in Portuguese.
+
 ## How it works
 
 ```mermaid

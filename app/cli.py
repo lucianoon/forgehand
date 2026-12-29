@@ -7,12 +7,14 @@ Configuração: FORGEHAND_URL (http://localhost:8000) e FORGEHAND_API_KEY
 from __future__ import annotations
 
 import argparse
+import asyncio
 import json
 import math
 import os
 import re
 import sys
 import time
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Literal
 from uuid import uuid4
@@ -32,6 +34,14 @@ from app.factory.intake import (
     GitHubIssueWorkOrderInput,
     parse_github_issue_url,
 )
+from app.infrastructure.scm import (
+    GitHubSCMClient,
+    SCMError,
+    StaticTokenProvider,
+    build_token_provider_from_env,
+)
+from app.triage.github import DependencyTriage
+from app.triage.rules import Triage, Verdict
 
 SUCCESS = {"completed", "ready_for_human_review"}
 TERMINAL = SUCCESS | {"failed", "cancelled"}
@@ -64,6 +74,12 @@ def _positive_int(value: str) -> int:
     if number < 1:
         raise argparse.ArgumentTypeError("informe um inteiro maior que zero")
     return number
+
+
+def _repository(value: str) -> str:
+    if not re.fullmatch(r"[A-Za-z0-9-]+/(?!\.{1,2}$)[A-Za-z0-9._-]+", value):
+        raise argparse.ArgumentTypeError("use o formato owner/repo")
+    return value
 
 
 def _tracking_options(parser: argparse.ArgumentParser) -> None:
@@ -122,6 +138,14 @@ def build_parser() -> argparse.ArgumentParser:
     init.add_argument("--force", action="store_true", help="sobrescreve arquivos existentes")
     init.add_argument("--print", dest="print_only", action="store_true",
                       help="imprime os rascunhos sem gravar arquivos")
+
+    triage = sub.add_parser(
+        "triage",
+        help="diz quais PRs do Dependabot dá para aceitar; só leitura e sem IA",
+    )
+    triage.add_argument("repository", type=_repository, help="repositório GitHub owner/repo")
+    triage.add_argument("--json", dest="triage_json", action="store_true",
+                        help="imprime o resultado em JSON")
 
     doctor = sub.add_parser("doctor", help="diagnostica a instalação sem iniciar IA")
     doctor.add_argument("--json", dest="doctor_json", action="store_true",
@@ -654,6 +678,84 @@ def _init(args: argparse.Namespace) -> int:
     return 0
 
 
+_TRIAGE_LABELS = {
+    Verdict.READY: "Pronto para aceitar",
+    Verdict.NEEDS_YOU: "Precisa de você",
+    Verdict.BROKEN_BY_PR: "Quebrado pela atualização",
+    Verdict.BASE_BROKEN: "A branch base está quebrada",
+    Verdict.REFRESH: "Precisa atualizar e rodar a CI de novo",
+    Verdict.WAITING: "Aguardando a CI",
+    Verdict.REDUNDANT: "Redundante",
+}
+
+
+def _plain(text: str) -> str:
+    """Títulos e mensagens vêm de terceiros: sem quebras nem controle de terminal."""
+    return " ".join("".join(c if c.isprintable() else " " for c in text).split())
+
+
+def _print_triage(repository: str, results: list[Triage]) -> None:
+    write = sys.stdout.write
+    write(f"{repository}: {len(results)} PR(s) do Dependabot aberto(s)\n")
+    for verdict, label in _TRIAGE_LABELS.items():
+        group = [item for item in results if item.verdict is verdict]
+        if not group:
+            continue
+        write(f"\n{label} ({len(group)})\n")
+        for item in group:
+            write(f"  #{item.number} {_plain(item.title)}\n")
+            write(f"     Motivo: {_plain(item.reason)}\n")
+            write(f"     Próximo passo: {_plain(item.next_step)}\n")
+            for note in item.evidence:
+                write(f"     - {_plain(note)[:200]}\n")
+            write(f"     {_plain(item.url)}\n")
+    if sum(item.verdict is Verdict.READY for item in results) > 1:
+        write("\nAceite um por vez: cada merge muda a base e pede nova triagem.\n")
+
+
+async def _triage_async(
+    repository: str, transport: httpx.AsyncBaseTransport | None
+) -> list[Triage]:
+    async with httpx.AsyncClient(
+        base_url="https://api.github.com",
+        timeout=30.0,
+        transport=transport,
+        headers={
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+        },
+    ) as http:
+        provider = build_token_provider_from_env(client=http)
+        if provider is None:
+            token = os.getenv("GH_TOKEN", "")
+            if not token:
+                raise SCMError(
+                    "defina GITHUB_TOKEN com permissão de leitura. "
+                    "Com o GitHub CLI: export GITHUB_TOKEN=$(gh auth token)"
+                )
+            provider = StaticTokenProvider(token)
+        client = GitHubSCMClient(token_provider=provider, client=http)
+        return await DependencyTriage(client, repository).run()
+
+
+def _triage(args: argparse.Namespace, transport: httpx.AsyncBaseTransport | None) -> int:
+    """Direto no GitHub, sem servidor Forgehand: só GET, nenhum modelo."""
+    try:
+        results = asyncio.run(_triage_async(args.repository, transport))
+    except SCMError as error:
+        sys.stderr.write(f"erro: {_plain(str(error))}\n")
+        return 2
+    except httpx.HTTPError as error:
+        sys.stderr.write(f"erro: falha ao acessar o GitHub ({type(error).__name__})\n")
+        return 2
+    if args.json or args.triage_json:
+        payload = {"repository": args.repository, "pull_requests": [asdict(r) for r in results]}
+        sys.stdout.write(json.dumps(payload, ensure_ascii=False, indent=2) + "\n")
+    else:
+        _print_triage(args.repository, results)
+    return 0
+
+
 def _execute(args: argparse.Namespace, client: httpx.Client, body: dict[str, Any] | None) -> int:
     if args.command == "doctor":
         return _doctor(client, args.json or args.doctor_json)
@@ -698,12 +800,19 @@ def _execute(args: argparse.Namespace, client: httpx.Client, body: dict[str, Any
     return 2
 
 
-def main(argv: list[str] | None = None, *, transport: httpx.BaseTransport | None = None) -> int:
+def main(
+    argv: list[str] | None = None,
+    *,
+    transport: httpx.BaseTransport | None = None,
+    github_transport: httpx.AsyncBaseTransport | None = None,
+) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     body: dict[str, Any] | None = None
     if args.command == "init":
         return _init(args)
+    if args.command == "triage":
+        return _triage(args, github_transport)
     if args.command == "deliver":
         try:
             body = _delivery_body(args)

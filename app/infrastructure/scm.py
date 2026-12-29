@@ -58,6 +58,7 @@ class CheckRun:
     conclusion: str | None
     details_url: str | None = None
     summary: str = ""
+    run_id: int = 0  # cresce com o tempo; 0 em commit statuses
 
     @property
     def completed(self) -> bool:
@@ -585,6 +586,15 @@ class GitHubSCMClient:
         )
 
     # ---------------------------------------------------------------- checks
+    async def read(self, path: str, params: dict[str, str] | None = None) -> Any:
+        """GET genérico para quem só consulta. Não há equivalente de escrita."""
+        response = await self._raw("GET", path, params=params)
+        self._raise_for_status(response)
+        try:
+            return response.json()
+        except ValueError:
+            raise SCMError("Resposta SCM inesperada.") from None
+
     async def fetch_checks(self, repository: str, sha: str) -> CheckRunsResult:
         """Snapshot dos check runs (Checks API) + statuses (Status API) do
         commit. Statuses publicados pelo próprio Forgehand são ignorados."""
@@ -608,6 +618,7 @@ class GitHubSCMClient:
                     conclusion=run.get("conclusion"),
                     details_url=run.get("details_url") or run.get("html_url"),
                     summary=" — ".join(summary_parts)[:500],
+                    run_id=int(run["id"]),
                 )
             )
         statuses = await self._check_inventory(

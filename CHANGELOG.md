@@ -27,6 +27,8 @@ versionamento segue [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Adicionado
 
+- `forgehand triage owner/repo`: diz quais PRs do Dependabot dá para aceitar e por
+  quê. Só faz leituras no GitHub, sem IA e sem servidor. Veja `docs/triage.md`.
 - `forgehand init`: comando local e offline que detecta o ecossistema do
   repositório e grava `forgehand.toml` e `forgehand.profile.json`, um rascunho
   de perfil de build validado pelo mesmo contrato do servidor. Não sobrescreve
