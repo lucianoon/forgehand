@@ -85,6 +85,9 @@ class Triage:
 
 
 def _numbers(version: str) -> list[int]:
+    # Um hash de commit pode começar com dígitos, mas não diz nada sobre a versão.
+    if re.fullmatch(r"[0-9a-fA-F]{7,64}", version):
+        return []
     match = re.fullmatch(r"v?(\d+(?:\.\d+)*)(?:[-+.]?[0-9A-Za-z.+-]*)?", version)
     return [int(part) for part in match.group(1).split(".")] if match else []
 
@@ -218,6 +221,15 @@ def _decide_failure(
             f"{item.base_ref} falha nos mesmos checks: {_names(failed)}",
             f"conserte {item.base_ref} primeiro; este PR não é a causa conhecida",
         )
+    # Regressão provada vem antes: uma falha herdada não pode escondê-la.
+    reference = item.fork_point if item.behind_by else item.base
+    proven = (failed - base_failed) & _succeeded(reference)
+    if proven:
+        return (
+            Verdict.BROKEN_BY_PR,
+            f"passava em {item.base_ref} e falha com a atualização: {_names(proven)}",
+            "veja o log da CI; corrija no PR ou recuse a atualização",
+        )
     if item.behind_by and failed & _failed(item.fork_point):
         if failed & base_failed:
             return (
@@ -231,13 +243,6 @@ def _decide_failure(
             rebase,
         )
     only_here = failed - base_failed
-    reference = item.fork_point if item.behind_by else item.base
-    if only_here <= _succeeded(reference):
-        return (
-            Verdict.BROKEN_BY_PR,
-            f"passava em {item.base_ref} e falha com a atualização: {_names(only_here)}",
-            "veja o log da CI; corrija no PR ou recuse a atualização",
-        )
     if item.behind_by and only_here <= _succeeded(item.base):
         return (
             Verdict.REFRESH,

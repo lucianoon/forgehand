@@ -16,6 +16,9 @@ versionamento segue [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Corrigido
 
+- `forgehand triage`: um hash de commit não é mais lido como versão, o que podia
+  dar "pronto" sem prova; e uma falha herdada da base antiga não esconde mais um
+  check que a atualização quebrou.
 - Workflow `Evals` não fica mais verde sem executar: a rodada semanal exige a
   variável `EVALS_ENABLED=true` (sem ela, aparece como pulada) e a falta de
   `ANTHROPIC_API_KEY` passa a reprovar o job.

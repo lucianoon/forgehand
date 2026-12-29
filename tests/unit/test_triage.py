@@ -109,6 +109,22 @@ def test_failure_only_in_the_pr_is_not_hidden_by_a_broken_base():
     assert "test" in result.reason and "lint" not in result.reason
 
 
+@pytest.mark.parametrize("fork_docs", ["success", "skipped"])
+def test_inherited_failure_does_not_hide_a_new_one(fork_docs):
+    """`lint` já falhava na base antiga, mas `test` só falha com a atualização."""
+    item = replace(
+        READY,
+        behind_by=1,
+        head=checks(lint="failure", test="failure", docs="failure"),
+        base=checks(lint="success", test="success", docs="success"),
+        fork_point=checks(lint="failure", test="success", docs=fork_docs),
+    )
+    result = triage(item)
+    assert result.verdict is Verdict.BROKEN_BY_PR
+    assert "test" in result.reason and "lint" not in result.reason
+    assert ("docs" in result.reason) is (fork_docs == "success")
+
+
 def test_old_scheduled_failure_does_not_describe_the_base_today():
     """Caso real: scoreparity#20, com meses de agendamentos no mesmo commit."""
     history = CheckRunsResult(
@@ -145,6 +161,11 @@ def test_repeated_name_in_the_pr_keeps_every_failure():
         ("4", "7", True),
         ("0", "0", True),
         ("abc123", "def456", True),
+        # Hashes de commit com o mesmo começo numérico não são versões.
+        ("8abcdef" + "0" * 33, "8fedcba" + "0" * 33, True),
+        ("8abcdef", "8fedcba", True),
+        ("1234567", "1234567", True),
+        ("1.0.0rc1", "1.0.0", False),
     ],
 )
 def test_may_break(old, new, expected):
