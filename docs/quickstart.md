@@ -1,5 +1,7 @@
 # Do zero ao primeiro workflow em 20 minutos
 
+*[English version](quickstart.en.md)*
+
 Sem Docker, sem banco. Windows, macOS ou Linux.
 
 ## 1. Instalar (2 min)
