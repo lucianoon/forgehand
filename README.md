@@ -59,7 +59,8 @@ uvx --from git+https://github.com/lucianoon/forgehand forgehand triage owner/rep
 
 `triage` reads the open Dependabot pull requests and sorts them: ready to accept,
 broken by the update, blocked by a broken base branch, or in need of your review.
-It shows the evidence for each one, uses no LLM and never writes to GitHub. The
+For versions that may break, it quotes the release notes and lists the files that use
+the library. It shows the evidence for each one, uses no LLM and never writes to GitHub. The
 output and the [guide](docs/triage.md) are in Portuguese.
 
 ## How it works

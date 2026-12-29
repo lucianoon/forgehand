@@ -57,7 +57,8 @@ uvx --from git+https://github.com/lucianoon/forgehand forgehand triage owner/rep
 
 O `triage` lê os PRs abertos do Dependabot e os separa: pronto para aceitar,
 quebrado pela atualização, travado por uma base quebrada ou à espera da sua
-revisão. Ele mostra a prova de cada um, não usa LLM e nunca escreve no GitHub.
+revisão. Nas versões que podem quebrar, cita as notas originais e lista os arquivos
+que usam a biblioteca. Ele mostra a prova de cada um, não usa LLM e nunca escreve no GitHub.
 Veja o [guia](docs/triage.md).
 
 ## Como funciona

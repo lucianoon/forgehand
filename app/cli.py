@@ -40,8 +40,9 @@ from app.infrastructure.scm import (
     StaticTokenProvider,
     build_token_provider_from_env,
 )
-from app.triage.github import DependencyTriage
-from app.triage.rules import Triage, Verdict
+from app.triage.github import DependencyTriage, ExplainedTriage
+from app.triage.notes import Change
+from app.triage.rules import Verdict
 
 SUCCESS = {"completed", "ready_for_human_review"}
 TERMINAL = SUCCESS | {"failed", "cancelled"}
@@ -694,7 +695,20 @@ def _plain(text: str) -> str:
     return " ".join("".join(c if c.isprintable() else " " for c in text).split())
 
 
-def _print_triage(repository: str, results: list[Triage]) -> None:
+def _print_change(change: Change) -> None:
+    write = sys.stdout.write
+    write(f"\n     O que mudou em {_plain(change.name)} {_plain(change.old)} → {_plain(change.new)}\n")
+    write(f"       Notas: {_plain(change.summary)}\n")
+    if change.notes_url:
+        write(f"       {_plain(change.notes_url)}\n")
+    for item in change.excerpts:
+        write(f"       {_plain(item.version)}: “{_plain(item.text)}”\n")
+    write(f"       No seu código: {_plain(change.usage)}\n")
+    for path in change.used_in:
+        write(f"         {_plain(path)}\n")
+
+
+def _print_triage(repository: str, results: list[ExplainedTriage]) -> None:
     write = sys.stdout.write
     write(f"{repository}: {len(results)} PR(s) do Dependabot aberto(s)\n")
     for verdict, label in _TRIAGE_LABELS.items():
@@ -709,13 +723,17 @@ def _print_triage(repository: str, results: list[Triage]) -> None:
             for note in item.evidence:
                 write(f"     - {_plain(note)[:200]}\n")
             write(f"     {_plain(item.url)}\n")
+            for change in item.changes:
+                _print_change(change)
+            if item.changes:
+                write("\n")
     if sum(item.verdict is Verdict.READY for item in results) > 1:
         write("\nAceite um por vez: cada merge muda a base e pede nova triagem.\n")
 
 
 async def _triage_async(
     repository: str, transport: httpx.AsyncBaseTransport | None
-) -> list[Triage]:
+) -> list[ExplainedTriage]:
     async with httpx.AsyncClient(
         base_url="https://api.github.com",
         timeout=30.0,

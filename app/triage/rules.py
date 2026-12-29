@@ -39,7 +39,7 @@ class Update:
     def may_break(self) -> bool:
         """Versão principal mudou ou não dá para saber. Em 0.x, o segundo
         número faz o papel da versão principal."""
-        old, new = _numbers(self.old), _numbers(self.new)
+        old, new = version_numbers(self.old), version_numbers(self.new)
         if not old or not new:
             return True
         if old[0] != new[0]:
@@ -84,7 +84,7 @@ class Triage:
     evidence: list[str] = field(default_factory=list)
 
 
-def _numbers(version: str) -> list[int]:
+def version_numbers(version: str) -> list[int]:
     # Um hash de commit pode começar com dígitos, mas não diz nada sobre a versão.
     if re.fullmatch(r"[0-9a-fA-F]{7,64}", version):
         return []
@@ -135,6 +135,17 @@ def current(result: CheckRunsResult) -> CheckRunsResult:
 
 def _conclusive(check: CheckRun) -> bool:
     return check.completed and check.conclusion not in _INCONCLUSIVE
+
+
+_SOURCE = re.compile(
+    r"\[`?([^\]`\s]+)`?\]\(https://github\.com/([A-Za-z0-9-]+/[A-Za-z0-9._-]+)[^)]*\)"
+)
+
+
+def parse_sources(body: str) -> dict[str, str]:
+    """Repositório de cada dependência, lido só do cabeçalho do Dependabot: o
+    resto do corpo é texto copiado de terceiros."""
+    return dict(_SOURCE.findall(body.split("<details>")[0]))
 
 
 def _failed(result: CheckRunsResult) -> set[str]:

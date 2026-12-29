@@ -30,6 +30,8 @@ versionamento segue [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Adicionado
 
+- `forgehand triage` mostra o que mudou nas versões que podem quebrar: link das notas,
+  trechos originais e arquivos do repositório que usam a biblioteca. Sem IA.
 - `forgehand triage owner/repo`: diz quais PRs do Dependabot dá para aceitar e por
   quê. Só faz leituras no GitHub, sem IA e sem servidor. Veja `docs/triage.md`.
 - `forgehand init`: comando local e offline que detecta o ecossistema do

@@ -1,7 +1,9 @@
 """`forgehand triage`: nunca dizer "pronto" sem prova, e nunca escrever no GitHub."""
 
 import base64
+import io
 import json
+import tarfile
 from dataclasses import replace
 
 import httpx
@@ -284,6 +286,69 @@ def test_cli_reads_only_dependabot_and_never_writes(capsys):
     assert (item["number"], item["verdict"]) == (7, "ready")
     assert {r.method for r in requests} == {"GET"}
     assert {r.url.host for r in requests} == {"api.github.com"}
+
+
+BREAKING = "### Breaking Changes\n\n* Remove `**extra`. PR [#1](https://x/1) by [@a](https://x)\n"
+
+
+def explained(requests, *, releases=None, **options):
+    """Um PR com salto de versão principal, notas e código para procurar usos."""
+    archive = io.BytesIO()
+    with tarfile.open(fileobj=archive, mode="w:gz") as tar:
+        for path, text in {"app/main.py": "import os\nimport x.api\n"}.items():
+            info = tarfile.TarInfo(f"acme-repo-aaa/{path}")
+            info.size = len(text)
+            tar.addfile(info, io.BytesIO(text.encode()))
+    inner = github(requests, **options).handler
+    notes = [{"tag_name": "v2.0.0", "body": BREAKING, "html_url": "https://x/2"},
+             {"tag_name": "v1.0.0", "body": "nada", "html_url": "https://x/1"}]
+
+    def handler(request):
+        path = request.url.path
+        if path == "/repos/acme/x/releases":
+            requests.append(request)
+            return releases or httpx.Response(200, json=notes)
+        if path == f"/repos/acme/repo/tarball/{HEAD}":
+            requests.append(request)
+            return httpx.Response(302, headers={"Location": "https://codeload.github.com/z"})
+        if request.url.host == "codeload.github.com":
+            requests.append(request)
+            return httpx.Response(200, content=archive.getvalue())
+        response = inner(request)
+        if path == "/repos/acme/repo/pulls/7":
+            pull = json.loads(response.content)
+            pull["body"] = "Bumps [x](https://github.com/acme/x) from 1.0.0 to 2.0.0."
+            pull["title"] = "Bump x from 1.0.0 to 2.0.0"
+            return httpx.Response(200, json=pull)
+        if path == "/repos/acme/repo/pulls":
+            pulls = json.loads(response.content)
+            pulls[0]["body"] = "Bumps [x](https://github.com/acme/x) from 1.0.0 to 2.0.0."
+            pulls[0]["head"]["ref"] = "dependabot/uv/x-2.0.0"
+            return httpx.Response(200, json=pulls)
+        return response
+
+    return httpx.MockTransport(handler)
+
+
+def test_explains_what_changed_and_where_it_is_used(capsys):
+    requests = []
+    (item,) = run_json(capsys, explained(requests))
+    assert item["verdict"] == "needs_you"
+    (change,) = item["changes"]
+    assert [e["text"] for e in change["excerpts"]] == ["Remove `**extra`."]
+    assert change["used_in"] == ["app/main.py:2"]
+    assert {r.method for r in requests} == {"GET"}
+    # O token fica só na API: nunca segue o redirecionamento do download.
+    outside = [r for r in requests if r.url.host != "api.github.com"]
+    assert outside and all("authorization" not in r.headers for r in outside)
+
+
+def test_failure_to_read_notes_is_declared_and_keeps_the_verdict(capsys):
+    transport = explained([], releases=httpx.Response(403, json={}))
+    (item,) = run_json(capsys, transport)
+    assert item["verdict"] == "needs_you"
+    assert "não consegui ler as notas" in item["changes"][0]["summary"]
+    assert item["changes"][0]["used_in"] == ["app/main.py:2"]
 
 
 def test_cli_text_drops_terminal_control_characters(capsys):
