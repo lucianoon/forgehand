@@ -48,6 +48,18 @@ um workflow de verdade, siga o [quickstart](docs/quickstart.md).
 
 ![Dashboard do Forgehand com saúde do runtime, orçamento e etapas do workflow](docs/assets/forgehand-dashboard.jpg)
 
+## Decida quais PRs de dependência aceitar
+
+```bash
+export GITHUB_TOKEN=$(gh auth token)
+uvx --from git+https://github.com/lucianoon/forgehand forgehand triage owner/repo
+```
+
+O `triage` lê os PRs abertos do Dependabot e os separa: pronto para aceitar,
+quebrado pela atualização, travado por uma base quebrada ou à espera da sua
+revisão. Ele mostra a prova de cada um, não usa LLM e nunca escreve no GitHub.
+Veja o [guia](docs/triage.md).
+
 ## Como funciona
 
 ```mermaid
