@@ -588,12 +588,34 @@ class GitHubSCMClient:
     # ---------------------------------------------------------------- checks
     async def read(self, path: str, params: dict[str, str] | None = None) -> Any:
         """GET genérico para quem só consulta. Não há equivalente de escrita."""
-        response = await self._raw("GET", path, params=params)
+        response = await self._raw(
+            "GET", path, params=params, follow_redirects=True
+        )
         self._raise_for_status(response)
         try:
             return response.json()
         except ValueError:
             raise SCMError("Resposta SCM inesperada.") from None
+
+    async def read_archive(self, repository: str, sha: str, *, limit: int) -> bytes:
+        """Baixa o código do commit (.tar.gz) para a memória, até `limit` bytes.
+
+        O GitHub redireciona para outro host; o httpx não repassa o token a ele."""
+        headers = {"Authorization": f"Bearer {await self._tokens.token()}"}
+        content = bytearray()
+        async with self._client.stream(
+            "GET",
+            f"/repos/{repository}/tarball/{sha}",
+            headers=headers,
+            follow_redirects=True,
+        ) as response:
+            if response.status_code >= 400:
+                raise SCMError(f"GitHub respondeu {response.status_code}")
+            async for chunk in response.aiter_bytes():
+                content += chunk
+                if len(content) > limit:
+                    raise SCMError("repositório grande demais")
+        return bytes(content)
 
     async def fetch_checks(self, repository: str, sha: str) -> CheckRunsResult:
         """Snapshot dos check runs (Checks API) + statuses (Status API) do

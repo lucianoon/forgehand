@@ -6,17 +6,32 @@ import asyncio
 import base64
 import binascii
 import re
+import tarfile
+import zlib
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field, replace
 from pathlib import PurePosixPath
 from typing import Any
 from urllib.parse import quote
 
+import httpx
+
 from app.infrastructure.scm import CheckRunsResult, GitHubSCMClient, SCMError
+from app.triage.notes import (
+    Change,
+    describe,
+    find_usage,
+    read_sources,
+    reaches,
+    releases_for,
+)
 from app.triage.rules import (
     Evidence,
     Triage,
+    Update,
     Verdict,
     current,
+    parse_sources,
     parse_updates,
     triage,
 )
@@ -24,6 +39,10 @@ from app.triage.rules import (
 _DEPENDABOT = "dependabot[bot]"
 _WORKFLOWS = ".github/workflows/"
 _MAX_PAGES = 10
+_MAX_RELEASE_PAGES = 5
+_MAX_ARCHIVE = 100_000_000
+# Só onde a pessoa precisa decidir ou corrigir; nos demais, a ação é outra.
+_EXPLAINED = {Verdict.NEEDS_YOU, Verdict.BROKEN_BY_PR}
 # Comandos que instalam a partir de cada arquivo sem citar o nome dele.
 _INSTALLERS = {
     "uv.lock": r"\buv\s+(?:sync|run|pip|export)\b",
@@ -34,6 +53,11 @@ _INSTALLERS = {
     "pnpm-lock.yaml": r"\bpnpm\b",
     "yarn.lock": r"\byarn\b",
 }
+
+
+@dataclass(frozen=True)
+class ExplainedTriage(Triage):
+    changes: list[Change] = field(default_factory=list)
 
 
 class DependencyTriage:
@@ -51,8 +75,9 @@ class DependencyTriage:
         self._checks: dict[str, CheckRunsResult] = {}
         self._bases: dict[str, str] = {}
         self._ci_text: dict[str, str] = {}
+        self._releases: dict[str, tuple[list[dict[str, Any]], bool]] = {}
 
-    async def run(self) -> list[Triage]:
+    async def run(self) -> list[ExplainedTriage]:
         pulls = [
             pull
             for pull in await self._pages(f"{self._repo}/pulls", {"state": "open"})
@@ -61,7 +86,8 @@ class DependencyTriage:
         results = []
         for pull in sorted(pulls, key=lambda p: int(p["number"])):
             try:
-                results.append(triage(await self._collect(int(pull["number"]))))
+                evidence = await self._collect(int(pull["number"]))
+                results.append(await self._explained(triage(evidence), evidence, pull))
             except (SCMError, KeyError, TypeError, ValueError) as error:
                 results.append(_unreadable(pull, error))
         return results
@@ -94,6 +120,68 @@ class DependencyTriage:
             updates_known=known,
             unexercised=await self._unexercised(files, base_sha, head_sha),
         )
+
+    async def _explained(
+        self, result: Triage, evidence: Evidence, pull: dict[str, Any]
+    ) -> ExplainedTriage:
+        """Acrescenta o que mudou. Uma falha aqui nunca altera o veredito."""
+        changes: list[Change] = []
+        risky = [u for u in evidence.updates if u.may_break]
+        if risky and result.verdict in _EXPLAINED:
+            sources = parse_sources(str(pull.get("body") or ""))
+            ecosystem = str(pull["head"].get("ref", "")).split("/")[1:2]
+            files = await self._source_files(evidence.head_sha)
+            for update in risky:
+                change = await self._change(update, sources.get(update.name))
+                used: list[str] = []
+                usage = "não consegui ler o código para procurar usos"
+                if files is not None:
+                    used, usage = find_usage(update.name, "".join(ecosystem), files)
+                changes.append(replace(change, used_in=used, usage=usage))
+        return ExplainedTriage(**vars(result), changes=changes)
+
+    async def _source_files(self, sha: str) -> dict[str, str] | None:
+        try:
+            return read_sources(
+                await self._client.read_archive(
+                    self._repository, sha, limit=_MAX_ARCHIVE
+                )
+            )
+        except (SCMError, httpx.HTTPError, tarfile.TarError, zlib.error, EOFError, ValueError):
+            return None
+
+    async def _change(self, update: Update, source: str | None) -> Change:
+        base = Change(update.name, update.old, update.new, "")
+        if source is None:
+            return replace(base, summary="o PR não diz qual é o repositório de origem")
+        try:
+            releases, complete = await self._notes(update, source)
+            return describe(update, source, releases, complete=complete)
+        except (SCMError, httpx.HTTPError, KeyError, TypeError, ValueError):
+            return replace(
+                base,
+                summary="não consegui ler as notas no GitHub",
+                notes_url=f"https://github.com/{source}",
+            )
+
+    async def _notes(
+        self, update: Update, source: str
+    ) -> tuple[list[dict[str, Any]], bool]:
+        """Lê páginas até passar da versão atual do pacote."""
+        releases, ended = self._releases.get(source, ([], False))
+        while not ended and not reaches(update, releases_for(update, source, releases)):
+            page = len(releases) // 100 + 1
+            if page > _MAX_RELEASE_PAGES:
+                return releases, False
+            batch = await self._client.read(
+                f"/repos/{source}/releases", {"per_page": "100", "page": str(page)}
+            )
+            if not isinstance(batch, list):
+                raise SCMError("Resposta SCM inesperada (lista esperada).")
+            releases = releases + batch
+            ended = len(batch) < 100
+            self._releases[source] = (releases, ended)
+        return releases, True
 
     async def _pull(self, number: int) -> dict[str, Any]:
         """O GitHub calcula `mergeable` sob demanda: nulo significa "pergunte de novo"."""
@@ -216,8 +304,8 @@ def _by_dependabot(commit: dict[str, Any]) -> bool:
     return author == _DEPENDABOT and verification.get("verified") is True
 
 
-def _unreadable(pull: dict[str, Any], error: Exception) -> Triage:
-    return Triage(
+def _unreadable(pull: dict[str, Any], error: Exception) -> ExplainedTriage:
+    return ExplainedTriage(
         number=int(pull["number"]),
         title=str(pull.get("title", "")),
         url=str(pull.get("html_url", "")),
