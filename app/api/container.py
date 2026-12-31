@@ -731,10 +731,25 @@ def build_provider_router(
     openrouter_client: Any | None = None,
     tracer: Any | None = None,
     openai_client: Any | None = None,
+    bedrock_client: Any | None = None,
 ) -> ProviderRouter:
     provider: LLMProvider
     providers: dict[str, LLMProvider]
-    if settings.llm_provider_backend == "openai":
+    if settings.llm_provider_backend == "bedrock":
+        # Use only Bedrock credentials, and a region-bound official AWS endpoint.
+        token = os.getenv("AWS_BEARER_TOKEN_BEDROCK", "").strip()
+        if not token and bedrock_client is None:
+            raise ValueError("AWS_BEARER_TOKEN_BEDROCK is required for the Bedrock backend")
+        provider = OpenAICompatibleProvider(
+            settings.pricing,
+            base_url=f"https://bedrock-runtime.{settings.bedrock_region}.amazonaws.com/openai",
+            api_key=token,
+            provider_name="bedrock",
+            supports_json_schema=settings.bedrock_supports_json_schema,
+            client=bedrock_client,
+        )
+        providers = {"bedrock": provider}
+    elif settings.llm_provider_backend == "openai":
         # Never borrow credentials or endpoint settings from another provider.
         api_key = os.getenv("OPENAI_API_KEY", "").strip()
         if not api_key and openai_client is None:

@@ -126,6 +126,6 @@ async def local_installation_checks(settings: Settings, descriptor: dict[str, An
         os.getenv("GITHUB_APP_PRIVATE_KEY") or key_file_present
     ))
     add("github_credentials", bool(os.getenv("GITHUB_TOKEN")) or app_credentials, "github_credentials_missing")
-    llm_key = {"openai": "OPENAI_API_KEY", "openrouter": "OPENROUTER_API_KEY", "anthropic": "ANTHROPIC_API_KEY"}[settings.llm_provider_backend]
+    llm_key = {"openai": "OPENAI_API_KEY", "openrouter": "OPENROUTER_API_KEY", "anthropic": "ANTHROPIC_API_KEY", "bedrock": "AWS_BEARER_TOKEN_BEDROCK"}[settings.llm_provider_backend]
     add("llm_credentials", bool(os.getenv(llm_key)), "llm_credentials_missing")
     return checks

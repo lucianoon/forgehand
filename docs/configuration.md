@@ -77,6 +77,10 @@ python -m app.worker
 
 ## Provedor de LLM
 
+Amazon Bedrock está disponível como backend opt-in para piloto, usando o endpoint
+regional de Chat Completions e token temporário. Veja [implantação AWS](aws-pilot.md)
+para configuração, limites, arquitetura proposta e critérios de aceite.
+
 Para usar OpenAI diretamente com a chave salva em `.env.local`:
 
 ```bash

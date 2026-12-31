@@ -197,7 +197,9 @@ class Settings(BaseSettings):
     forgehand_revision: str = Field(default="", max_length=128, pattern=r"^[A-Za-z0-9._/-]*$")
     installation_expected_workers: int = Field(default=1, ge=1, le=10000)
     environment: Literal["dev", "staging", "prod"] = "dev"
-    llm_provider_backend: Literal["anthropic", "openrouter", "openai"] = "anthropic"
+    llm_provider_backend: Literal["anthropic", "openrouter", "openai", "bedrock"] = "anthropic"
+    bedrock_region: str | None = Field(default=None, pattern=r"^[a-z]{2}(?:-[a-z0-9]+)+-[0-9]+$")
+    bedrock_supports_json_schema: bool = True
     api_keys_json: str = json.dumps(_DEFAULT_API_KEYS)
     workflow_queue_backend: Literal["memory", "postgres"] = "memory"
     run_embedded_workflow_workers: bool = True
@@ -420,6 +422,19 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _validate_security(self) -> "Settings":
+        if self.llm_provider_backend == "bedrock":
+            if not self.bedrock_region or self.bedrock_region.startswith(("cn-", "us-gov-")):
+                raise ValueError("BEDROCK_REGION must specify a commercial AWS region.")
+            bindings = self.tier_bindings
+            if ModelTier.STANDARD not in bindings:
+                raise ValueError("Bedrock requires an explicit STANDARD tier binding.")
+            pricing = self.pricing
+            for binding in [*bindings.values(), *self.judge_tier_bindings.values()]:
+                if binding.provider_name != "bedrock" or binding.model not in pricing:
+                    raise ValueError(
+                        "Bedrock requires explicit bedrock-only TIER_BINDINGS_JSON "
+                        "and PRICING_JSON for every model, including judge models."
+                    )
         if self.environment == "prod" and self.api_keys_json == json.dumps(
             _DEFAULT_API_KEYS
         ):
